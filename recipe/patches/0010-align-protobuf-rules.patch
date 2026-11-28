@@ -1,5 +1,6 @@
-Use Protobuf 35 C++ rules for telemetry and Google API protos.
+Use Protobuf 35 C++ and Python providers for telemetry, Google APIs and Ray.
 Keep the Protobuf 3.20 Python generator compatible with rules_pkg 1.0.
+Build gRPC generator plugins for the conda job architecture on macOS.
 
 diff --git a/thirdparty/patches/protobuf-python-rules-pkg.patch b/thirdparty/patches/protobuf-python-rules-pkg.patch
 --- /dev/null
@@ -35,7 +36,7 @@ diff --git a/thirdparty/patches/opentelemetry-protobuf-rules.patch b/thirdparty/
 diff --git a/thirdparty/patches/grpc-googleapis-protobuf-rules.patch b/thirdparty/patches/grpc-googleapis-protobuf-rules.patch
 --- /dev/null
 +++ b/thirdparty/patches/grpc-googleapis-protobuf-rules.patch
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,44 @@
 +diff --git a/bazel/grpc_extra_deps.bzl b/bazel/grpc_extra_deps.bzl
 +--- a/bazel/grpc_extra_deps.bzl
 ++++ b/bazel/grpc_extra_deps.bzl
@@ -49,6 +50,86 @@ diff --git a/thirdparty/patches/grpc-googleapis-protobuf-rules.patch b/thirdpart
 +     )
 + 
 +     google_cloud_cpp_deps()
++diff --git a/bazel/grpc_build_system.bzl b/bazel/grpc_build_system.bzl
++--- a/bazel/grpc_build_system.bzl
+++++ b/bazel/grpc_build_system.bzl
++@@ -27,7 +27,6 @@
++ Contains macros used throughout the repo.
++ """
++ 
++-load("@build_bazel_apple_support//rules:universal_binary.bzl", "universal_binary")
++ load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
++ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
++ load("@com_google_protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
++@@ -203,18 +202,11 @@
++         srcs = srcs,
++         deps = deps,
++     )
++-    universal_binary(
++-        name = name + "_universal",
++-        binary = name + "_native",
++-    )
++ 
++     # In order to avoid warnings from Bazel, names of the rule and its output file must differ.
++     native.genrule(
++         name = name,
++-        srcs = select({
++-            "@platforms//os:macos": [name + "_universal"],
++-            "//conditions:default": [name + "_native"],
++-        }),
+++        srcs = [name + "_native"],
++         outs = [name + "_binary"],
++         cmd = "cp $< $@",
++         executable = True,
+diff --git a/thirdparty/patches/rules-proto-grpc-provider.patch b/thirdparty/patches/rules-proto-grpc-provider.patch
+--- /dev/null
++++ b/thirdparty/patches/rules-proto-grpc-provider.patch
+@@ -0,0 +1,45 @@
++diff --git a/aspect.bzl b/aspect.bzl
++--- a/aspect.bzl
+++++ b/aspect.bzl
++@@ -1,3 +1,5 @@
+++load("@ray_cpp_protobuf//bazel/common:proto_info.bzl", "ProtoInfo")
+++
++ load("//:plugin.bzl", "ProtoPluginInfo")
++ load(
++     "//internal:common.bzl",
++diff --git a/internal/common.bzl b/internal/common.bzl
++--- a/internal/common.bzl
+++++ b/internal/common.bzl
++@@ -1,3 +1,5 @@
+++load("@ray_cpp_protobuf//bazel/common:proto_info.bzl", "ProtoInfo")
+++
++ # Common data and functions shared by compile.bzl and aspect.bzl
++ 
++ _rust_keywords = [
++diff --git a/python/python_grpc_compile.bzl b/python/python_grpc_compile.bzl
++--- a/python/python_grpc_compile.bzl
+++++ b/python/python_grpc_compile.bzl
++@@ -1,3 +1,5 @@
+++load("@ray_cpp_protobuf//bazel/common:proto_info.bzl", "ProtoInfo")
+++
++ load("//:plugin.bzl", "ProtoPluginInfo")
++ load(
++     "//:aspect.bzl",
++diff --git a/python/python_proto_compile.bzl b/python/python_proto_compile.bzl
++--- a/python/python_proto_compile.bzl
+++++ b/python/python_proto_compile.bzl
++@@ -1,3 +1,5 @@
+++load("@ray_cpp_protobuf//bazel/common:proto_info.bzl", "ProtoInfo")
+++
++ load("//:plugin.bzl", "ProtoPluginInfo")
++ load(
++     "//:aspect.bzl",
++diff --git a/python/python_grpclib_compile.bzl b/python/python_grpclib_compile.bzl
++--- a/python/python_grpclib_compile.bzl
+++++ b/python/python_grpclib_compile.bzl
++@@ -1,3 +1,5 @@
+++load("@ray_cpp_protobuf//bazel/common:proto_info.bzl", "ProtoInfo")
+++
++ load("//:plugin.bzl", "ProtoPluginInfo")
++ load(
++     "//:aspect.bzl",
 diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
 --- a/bazel/ray_deps_setup.bzl
 +++ b/bazel/ray_deps_setup.bzl
@@ -68,7 +149,7 @@ diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
              "@io_ray//thirdparty/patches:grpc-configurable-thread-count.patch",
          ],
          patch_args = ["-p1"],
-@@ -410,6 +412,8 @@
+@@ -410,13 +412,18 @@
          name = "com_google_protobuf_rules_proto_grpc",
          url = "https://github.com/protocolbuffers/protobuf/archive/v3.20.3.tar.gz",
          sha256 = "9c0fd39c7a08dff543c643f0f4baf081988129a411b977a07c46221793605638",
@@ -77,3 +158,37 @@ diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
      )
      auto_http_archive(
          name = "rules_proto_grpc",
+         url = "https://github.com/rules-proto-grpc/rules_proto_grpc/archive/a74fef39c5fe636580083545f76d1eab74f6450d.tar.gz",
+         sha256 = "2f6606151ec042e23396f07de9e7dcf6ca9a5db1d2b09f0cc93a7fc7f4008d1b",
++        patches = ["//thirdparty/patches:rules-proto-grpc-provider.patch"],
++        patch_args = ["-p1"],
+         repo_mapping = {
+             "@com_google_protobuf": "@com_google_protobuf_rules_proto_grpc",
++            "@ray_cpp_protobuf": "@com_google_protobuf",
+         },
+     )
+ 
+diff --git a/src/ray/gcs/BUILD.bazel b/src/ray/gcs/BUILD.bazel
+--- a/src/ray/gcs/BUILD.bazel
++++ b/src/ray/gcs/BUILD.bazel
+@@ -208,7 +208,7 @@
+         "//src/ray/util:clock",
+         "//src/ray/util:thread_checker",
+         "@com_github_grpc_grpc//:grpc++",
+-        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_proto",
++        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_cc_grpc",
+         "@com_google_absl//absl/container:flat_hash_map",
+     ],
+ )
+diff --git a/src/ray/gcs/tests/BUILD.bazel b/src/ray/gcs/tests/BUILD.bazel
+--- a/src/ray/gcs/tests/BUILD.bazel
++++ b/src/ray/gcs/tests/BUILD.bazel
+@@ -83,7 +83,7 @@
+         "//src/ray/common:test_utils",
+         "//src/ray/gcs:gcs_server_lib",
+         "//src/ray/observability:fake_metric",
+-        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_proto",
++        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_cc_grpc",
+     ],
+ )
+ 

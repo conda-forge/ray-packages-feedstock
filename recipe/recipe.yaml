@@ -25,7 +25,7 @@ source:
     - patches/0008-bazel-disable-strict-env.patch
     # Restore the Python header configuration removed by gRPC and update rules_java.
     - patches/0009-grpc-bazel-python-compat.patch
-    # Use matching C++ proto rules and fix the older Python generator's rules_pkg imports.
+    # Align proto providers and health-service targets; build native gRPC plugins.
     - patches/0010-align-protobuf-rules.patch
 
 build:
