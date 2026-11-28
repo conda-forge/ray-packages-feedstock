@@ -18,13 +18,13 @@ source:
     # See https://github.com/conda-forge/ray-packages-feedstock/issues/136
     # Keep in sync with current or active migration of libgrpc to avoid
     # ABI breakage
-    - patches/0004-Vendor-grpc-1.67.1.patch
+    - patches/0004-Vendor-grpc-1.82.3.patch
     - patches/0005-remove-stdlib-libc-from-.bazelrc.patch
-    # Patch around non-const NAN on windows in protobuf 27.5
-    - patches/0006-patch-protobuf-use-of-nan-on-windows.patch
     - patches/0007-patch-zlib-in-prometheus-cpp-and-boost.patch
     # Turns off --incompatible_strict_action_env
     - patches/0008-bazel-disable-strict-env.patch
+    # Restore the Python header configuration removed by gRPC and update rules_java.
+    - patches/0009-grpc-bazel-python-compat.patch
 
 build:
   number: 0

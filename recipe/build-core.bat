@@ -1,4 +1,6 @@
 echo on
+"%PYTHON%" "%RECIPE_DIR%\check_grpc_version.py"
+if errorlevel 1 exit /b 1
 set SKIP_THIRDPARTY_INSTALL_CONDA_FORGE=1
 set IS_AUTOMATED_BUILD=1
 set "BAZEL_SH=%BUILD_PREFIX%\Library\usr\bin\bash.exe"
