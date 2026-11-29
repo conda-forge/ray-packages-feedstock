@@ -198,3 +198,49 @@ diff --git a/cpp/src/ray/util/process_helper.cc b/cpp/src/ray/util/process_helpe
      ConfigInternal::Instance().raylet_socket_name = node_info.raylet_socket_name();
      ConfigInternal::Instance().plasma_store_socket_name =
          node_info.object_store_socket_name();
+diff --git a/python/ray/includes/common.pxd b/python/ray/includes/common.pxd
+--- a/python/ray/includes/common.pxd
++++ b/python/ray/includes/common.pxd
+@@ -232,7 +232,7 @@
+     cdef cppclass CAddress "ray::rpc::Address":
+         CAddress()
+         const c_string &SerializeAsString() const
+-        void ParseFromString(const c_string &serialized)
++        c_bool ParseFromString(const c_string &serialized)
+         void CopyFrom(const CAddress& address)
+         const c_string &worker_id()
+     cdef cppclass CObjectReference "ray::rpc::ObjectReference":
+@@ -791,7 +791,7 @@
+         int dashboard_agent_listen_port() const
+         int runtime_env_agent_port() const
+         CNodeDeathInfo death_info() const
+-        void ParseFromString(const c_string &serialized)
++        c_bool ParseFromString(const c_string &serialized)
+         const c_string& SerializeAsString() const
+ 
+     cdef enum CGcsNodeState "ray::rpc::GcsNodeInfo_GcsNodeState":
+@@ -803,7 +803,7 @@
+         void set_node_name(const c_string &node_name)
+         void set_node_ip_address(const c_string &node_ip_address)
+         void set_is_head_node(c_bool is_head_node)
+-        void ParseFromString(const c_string &serialized)
++        c_bool ParseFromString(const c_string &serialized)
+ 
+     cdef cppclass CJobTableData "ray::rpc::JobTableData":
+         c_string job_id() const
+@@ -850,13 +850,13 @@
+ 
+     cdef cppclass CActorTableData "ray::rpc::ActorTableData":
+         CAddress address() const
+-        void ParseFromString(const c_string &serialized)
++        c_bool ParseFromString(const c_string &serialized)
+         const c_string &SerializeAsString() const
+ 
+ cdef extern from "src/ray/protobuf/autoscaler.pb.h" nogil:
+     cdef cppclass CGetClusterStatusReply "ray::rpc::autoscaler::GetClusterStatusReply":
+         c_string serialized_cluster_status() const
+-        void ParseFromString(const c_string &serialized)
++        c_bool ParseFromString(const c_string &serialized)
+         const c_string &SerializeAsString() const
+ 
+ cdef extern from "ray/raylet_rpc_client/raylet_client_with_io_context.h" nogil:
