@@ -13,6 +13,7 @@ source:
   sha256: 8925c772d5d575e60c374bcb60f6adceb22594838d57ee06a79932d68b0dca9f
   patches:
     - patches/0001-Disable-making-entry-scripts.patch
+    # Allow deprecation warnings from Abseil while Ray uses its older locking API.
     - patches/0002-Ignore-warnings-in-event.cc-and-logging.cc.patch
     - patches/0003-fake-python-3.10-with-python-3.12.patch
     # See https://github.com/conda-forge/ray-packages-feedstock/issues/136
