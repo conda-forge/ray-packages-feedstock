@@ -186,3 +186,15 @@ diff --git a/src/ray/core_worker/actor_management/actor_handle.cc b/src/ray/core
  
  std::string ActorHandle::GetName() const { return inner_.name(); }
  
+diff --git a/cpp/src/ray/util/process_helper.cc b/cpp/src/ray/util/process_helper.cc
+--- a/cpp/src/ray/util/process_helper.cc
++++ b/cpp/src/ray/util/process_helper.cc
+@@ -112,7 +112,7 @@
+     RAY_CHECK_OK(status)
+         << "Failed to get node to connect for driver when starting the cluster";
+     ray::rpc::GcsNodeInfo node_info;
+-    node_info.ParseFromString(node_to_connect);
++    RAY_CHECK(node_info.ParseFromString(node_to_connect));
+     ConfigInternal::Instance().raylet_socket_name = node_info.raylet_socket_name();
+     ConfigInternal::Instance().plasma_store_socket_name =
+         node_info.object_store_socket_name();

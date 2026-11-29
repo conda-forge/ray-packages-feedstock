@@ -30,6 +30,8 @@ source:
     - patches/0010-align-protobuf-rules.patch
     # Handle Protobuf 35 nodiscard results and descriptor string views.
     - patches/0011-protobuf-35-api-compat.patch
+    # libc++ marks future<bool>::get() nodiscard.
+    - patches/0012-discard-future-results.patch
 
 build:
   number: 0
@@ -184,7 +186,7 @@ outputs:
       run:
         - python
         - ${{ pin_subpackage('ray-core', exact=True) }}
-        - aiohttp >=3.14.1
+        - aiohttp >=3.14.4
         - aiohttp-cors
         - colorful
         - grpcio >=1.42.0
@@ -277,10 +279,13 @@ outputs:
         - python
         - ${{ pin_subpackage('ray-default', exact=True) }}
         - fastapi >=0.133.0
+        - grpcio-reflection
+        - jinja2
         - mmh3
+        - numpy >=1.20
         - requests
         - starlette >=1.0.1
-        - uvicorn
+        - uvicorn >=0.26.0
         - watchfiles
         - pyOpenSSL
         # NOTE: upstream ray[serve] pulls `ray-haproxy` on linux. Neither it nor a
