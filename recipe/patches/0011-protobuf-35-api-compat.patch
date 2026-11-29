@@ -1,0 +1,188 @@
+Handle Protobuf 35 nodiscard serialization results and string-view descriptor names.
+Explicitly discard parsing results where Ray already ignored failure.
+
+diff --git a/src/ray/common/function_descriptor.cc b/src/ray/common/function_descriptor.cc
+--- a/src/ray/common/function_descriptor.cc
++++ b/src/ray/common/function_descriptor.cc
+@@ -107,7 +107,7 @@
+ FunctionDescriptor FunctionDescriptorBuilder::Deserialize(
+     const std::string &serialized_binary) {
+   rpc::FunctionDescriptor descriptor;
+-  descriptor.ParseFromString(serialized_binary);
++  (void)descriptor.ParseFromString(serialized_binary);
+   return FunctionDescriptorBuilder::FromProto(std::move(descriptor));
+ }
+ }  // namespace ray
+diff --git a/src/ray/common/ray_object.cc b/src/ray/common/ray_object.cc
+--- a/src/ray/common/ray_object.cc
++++ b/src/ray/common/ray_object.cc
+@@ -68,7 +68,7 @@
+   // [MSE's length(9 bytes)] [MSE]
+ 
+   std::string pb_serialized_exception;
+-  protobuf_message.SerializeToString(&pb_serialized_exception);
++  RAY_CHECK(protobuf_message.SerializeToString(&pb_serialized_exception));
+   msgpack::sbuffer msgpack_serialized_exception;
+   msgpack::packer<msgpack::sbuffer> packer(msgpack_serialized_exception);
+   packer.pack_bin(pb_serialized_exception.size());
+diff --git a/src/ray/gcs_rpc_client/global_state_accessor.cc b/src/ray/gcs_rpc_client/global_state_accessor.cc
+--- a/src/ray/gcs_rpc_client/global_state_accessor.cc
++++ b/src/ray/gcs_rpc_client/global_state_accessor.cc
+@@ -242,7 +242,7 @@
+ 
+ bool GlobalStateAccessor::AddWorkerInfo(const std::string &serialized_string) {
+   auto data_ptr = std::make_shared<rpc::WorkerTableData>();
+-  data_ptr->ParseFromString(serialized_string);
++  (void)data_ptr->ParseFromString(serialized_string);
+   std::promise<bool> promise;
+   {
+     absl::ReaderMutexLock lock(&mutex_);
+diff --git a/src/ray/raylet/node_manager.cc b/src/ray/raylet/node_manager.cc
+--- a/src/ray/raylet/node_manager.cc
++++ b/src/ray/raylet/node_manager.cc
+@@ -1333,7 +1333,7 @@
+     std::function<void(Status, int)> send_reply_callback) {
+   worker->SetProcess(std::make_unique<Process>(pid));
+   rpc::JobConfig job_config;
+-  job_config.ParseFromString(message->serialized_job_config()->str());
++  (void)job_config.ParseFromString(message->serialized_job_config()->str());
+   return worker_pool_.RegisterDriver(worker, job_config, send_reply_callback);
+ }
+ 
+@@ -1691,7 +1691,7 @@
+   std::unique_ptr<rpc::RayException> creation_task_exception = nullptr;
+   if (exception_pb != nullptr) {
+     creation_task_exception = std::make_unique<rpc::RayException>();
+-    creation_task_exception->ParseFromString(std::string(
++    (void)creation_task_exception->ParseFromString(std::string(
+         reinterpret_cast<const char *>(exception_pb->data()), exception_pb->size()));
+   }
+   DisconnectClient(client,
+@@ -3065,7 +3065,7 @@
+     std::shared_ptr<const syncer::RaySyncMessage> message) {
+   if (message->message_type() == syncer::MessageType::RESOURCE_VIEW) {
+     syncer::ResourceViewSyncMessage resource_view_sync_message;
+-    resource_view_sync_message.ParseFromString(message->sync_message());
++    (void)resource_view_sync_message.ParseFromString(message->sync_message());
+     NodeID node_id = NodeID::FromBinary(message->node_id());
+     // Set node labels when node added.
+     auto node_labels = MapFromProtobuf(resource_view_sync_message.labels());
+@@ -3083,7 +3083,7 @@
+     }
+   } else if (message->message_type() == syncer::MessageType::COMMANDS) {
+     syncer::CommandsSyncMessage commands_sync_message;
+-    commands_sync_message.ParseFromString(message->sync_message());
++    (void)commands_sync_message.ParseFromString(message->sync_message());
+     if (commands_sync_message.should_global_gc()) {
+       local_gc_triggered_by_global_gc_ = true;
+     }
+diff --git a/src/ray/pubsub/subscriber.cc b/src/ray/pubsub/subscriber.cc
+--- a/src/ray/pubsub/subscriber.cc
++++ b/src/ray/pubsub/subscriber.cc
+@@ -145,7 +145,7 @@
+       [subscription_callback = std::move(maybe_subscription_callback.value()),
+        msg = std::move(pub_message)]() mutable  // allow data to be moved
+       { subscription_callback(std::move(msg)); },
+-      "Subscriber.HandlePublishedMessage_" + channel_name);
++      "Subscriber.HandlePublishedMessage_" + std::string(channel_name));
+ }
+ 
+ void SubscriberChannel::HandlePublisherFailure(const rpc::Address &publisher_address,
+@@ -202,7 +202,7 @@
+         [failure_callback = std::move(maybe_failure_callback.value()), key_id, status]() {
+           failure_callback(key_id, status);
+         },
+-        "Subscriber.HandleFailureCallback_" + channel_name);
++        "Subscriber.HandleFailureCallback_" + std::string(channel_name));
+     return true;
+   }
+   return false;
+diff --git a/src/ray/core_worker/core_worker_process.cc b/src/ray/core_worker/core_worker_process.cc
+--- a/src/ray/core_worker/core_worker_process.cc
++++ b/src/ray/core_worker/core_worker_process.cc
+@@ -224,7 +224,7 @@
+     // Driver populates the job config via initialization.
+     // Workers populates it when the first task is received.
+     rpc::JobConfig job_config;
+-    job_config.ParseFromString(options.serialized_job_config);
++    (void)job_config.ParseFromString(options.serialized_job_config);
+     worker_context->MaybeInitializeJobInfo(worker_context->GetCurrentJobID(), job_config);
+   }
+ 
+diff --git a/src/ray/core_worker/core_worker.cc b/src/ray/core_worker/core_worker.cc
+--- a/src/ray/core_worker/core_worker.cc
++++ b/src/ray/core_worker/core_worker.cc
+@@ -1237,7 +1237,7 @@
+   reference_counter_->AddBorrowedObject(object_id, outer_object_id, owner_address);
+ 
+   rpc::GetObjectStatusReply object_status;
+-  object_status.ParseFromString(serialized_object_status);
++  (void)object_status.ParseFromString(serialized_object_status);
+ 
+   if (object_status.has_object() && !reference_counter_->OwnedByUs(object_id)) {
+     // We already have the inlined object status, process it immediately.
+diff --git a/src/ray/gcs/gcs_resource_manager.cc b/src/ray/gcs/gcs_resource_manager.cc
+--- a/src/ray/gcs/gcs_resource_manager.cc
++++ b/src/ray/gcs/gcs_resource_manager.cc
+@@ -48,7 +48,7 @@
+           // COMMANDS channel is currently unused.
+         } else if (message->message_type() == syncer::MessageType::RESOURCE_VIEW) {
+           syncer::ResourceViewSyncMessage resource_view_sync_message;
+-          resource_view_sync_message.ParseFromString(message->sync_message());
++          (void)resource_view_sync_message.ParseFromString(message->sync_message());
+           UpdateFromResourceView(NodeID::FromBinary(message->node_id()),
+                                  resource_view_sync_message);
+         } else {
+diff --git a/src/ray/gcs/gcs_table_storage.cc b/src/ray/gcs/gcs_table_storage.cc
+--- a/src/ray/gcs/gcs_table_storage.cc
++++ b/src/ray/gcs/gcs_table_storage.cc
+@@ -56,7 +56,7 @@
+           std::optional<Data> value;
+           if (result) {
+             Data data;
+-            data.ParseFromString(*result);
++            (void)data.ParseFromString(*result);
+             value = std::move(data);
+           }
+           cb(status, std::move(value));
+@@ -75,7 +75,7 @@
+             values.reserve(result.size());
+             for (auto &item : result) {
+               if (!item.second.empty()) {
+-                values[Key::FromBinary(item.first)].ParseFromString(item.second);
++                (void)values[Key::FromBinary(item.first)].ParseFromString(item.second);
+               }
+             }
+             return values;
+@@ -134,7 +134,7 @@
+             absl::flat_hash_map<Key, Data> values;
+             for (auto &item : result) {
+               if (!item.second.empty()) {
+-                values[Key::FromBinary(item.first)].ParseFromString(item.second);
++                (void)values[Key::FromBinary(item.first)].ParseFromString(item.second);
+               }
+             }
+             return values;
+diff --git a/src/ray/core_worker/actor_management/actor_handle.cc b/src/ray/core_worker/actor_management/actor_handle.cc
+--- a/src/ray/core_worker/actor_management/actor_handle.cc
++++ b/src/ray/core_worker/actor_management/actor_handle.cc
+@@ -68,7 +68,7 @@
+ 
+ rpc::ActorHandle CreateInnerActorHandleFromString(const std::string &serialized) {
+   rpc::ActorHandle inner;
+-  inner.ParseFromString(serialized);
++  (void)inner.ParseFromString(serialized);
+   return inner;
+ }
+ 
+@@ -189,7 +189,9 @@
+       concurrency_group_counters_[group]++);
+ }
+ 
+-void ActorHandle::Serialize(std::string *output) { inner_.SerializeToString(output); }
++void ActorHandle::Serialize(std::string *output) {
++  RAY_CHECK(inner_.SerializeToString(output));
++}
+ 
+ std::string ActorHandle::GetName() const { return inner_.name(); }
+ 

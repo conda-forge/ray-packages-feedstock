@@ -28,6 +28,8 @@ source:
     - patches/0009-grpc-bazel-python-compat.patch
     # Align proto providers and health-service targets; build native gRPC plugins.
     - patches/0010-align-protobuf-rules.patch
+    # Handle Protobuf 35 nodiscard results and descriptor string views.
+    - patches/0011-protobuf-35-api-compat.patch
 
 build:
   number: 0
