@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "2.59.0"
+  version: "2.60.1"
 
 recipe:
   name: ray-packages
@@ -10,21 +10,28 @@ recipe:
 
 source:
   url: https://github.com/ray-project/ray/archive/ray-${{ version }}.tar.gz
-  sha256: 22bb42d5c257fa9b3b26b2ed1d1e2d29c1e7bf3ef8fc3d46bb49a96e0a344b5f
+  sha256: 8925c772d5d575e60c374bcb60f6adceb22594838d57ee06a79932d68b0dca9f
   patches:
     - patches/0001-Disable-making-entry-scripts.patch
+    # Allow deprecation warnings from Abseil while Ray uses its older locking API.
     - patches/0002-Ignore-warnings-in-event.cc-and-logging.cc.patch
     - patches/0003-fake-python-3.10-with-python-3.12.patch
     # See https://github.com/conda-forge/ray-packages-feedstock/issues/136
     # Keep in sync with current or active migration of libgrpc to avoid
     # ABI breakage
-    - patches/0004-Vendor-grpc-1.67.1.patch
+    - patches/0004-Vendor-grpc-1.82.3.patch
     - patches/0005-remove-stdlib-libc-from-.bazelrc.patch
-    # Patch around non-const NAN on windows in protobuf 27.5
-    - patches/0006-patch-protobuf-use-of-nan-on-windows.patch
     - patches/0007-patch-zlib-in-prometheus-cpp-and-boost.patch
     # Turns off --incompatible_strict_action_env
     - patches/0008-bazel-disable-strict-env.patch
+    # Restore the Python header configuration removed by gRPC and update rules_java.
+    - patches/0009-grpc-bazel-python-compat.patch
+    # Align proto providers and health-service targets; build native gRPC plugins.
+    - patches/0010-align-protobuf-rules.patch
+    # Handle Protobuf 35 nodiscard results and descriptor string views.
+    - patches/0011-protobuf-35-api-compat.patch
+    # libc++ marks future<bool>::get() nodiscard.
+    - patches/0012-discard-future-results.patch
 
 build:
   number: 0
@@ -179,7 +186,7 @@ outputs:
       run:
         - python
         - ${{ pin_subpackage('ray-core', exact=True) }}
-        - aiohttp >=3.14.1
+        - aiohttp >=3.14.4
         - aiohttp-cors
         - colorful
         - grpcio >=1.42.0
@@ -272,10 +279,13 @@ outputs:
         - python
         - ${{ pin_subpackage('ray-default', exact=True) }}
         - fastapi >=0.133.0
+        - grpcio-reflection
+        - jinja2
         - mmh3
+        - numpy >=1.20
         - requests
         - starlette >=1.0.1
-        - uvicorn
+        - uvicorn >=0.26.0
         - watchfiles
         - pyOpenSSL
         # NOTE: upstream ray[serve] pulls `ray-haproxy` on linux. Neither it nor a
