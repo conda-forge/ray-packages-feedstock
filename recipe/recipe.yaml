@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "2.60.1"
+  version: "2.61.0"
 
 recipe:
   name: ray-packages
@@ -10,7 +10,7 @@ recipe:
 
 source:
   url: https://github.com/ray-project/ray/archive/ray-${{ version }}.tar.gz
-  sha256: 8925c772d5d575e60c374bcb60f6adceb22594838d57ee06a79932d68b0dca9f
+  sha256: b081c3a15aabcb4b47b34df7b229d4a1f62addf77de4d89e26b1da10a43820d2
   patches:
     - patches/0001-Disable-making-entry-scripts.patch
     # Allow deprecation warnings from Abseil while Ray uses its older locking API.
