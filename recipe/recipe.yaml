@@ -84,7 +84,7 @@ outputs:
         - curl
         - cython >=0.29.32
         - if: win
-          then: git =2.33
+          then: m2-git
         - make
         - if: win
           then: m2-bash
