@@ -57,7 +57,6 @@ build --extra_toolchains=//bazel_toolchain:cc_cf_toolchain
 build --extra_toolchains=//bazel_toolchain:cc_cf_host_toolchain
 build --logging=6
 build --verbose_failures
-build --toolchain_resolution_debug
 build --local_resources=cpu=${CPU_COUNT}
 EOF
 
