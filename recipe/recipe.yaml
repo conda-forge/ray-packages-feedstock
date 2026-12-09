@@ -237,6 +237,9 @@ outputs:
           imports:
             - ray
       - script:
+          - if: win
+            then: ray get-auth-token --generate > NUL
+            else: ray get-auth-token --generate > /dev/null
           - ray start --head
           - python -c "import ray; ray.init('ray://127.0.0.1:10001')"
           - ray stop
