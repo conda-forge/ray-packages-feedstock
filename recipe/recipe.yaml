@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "2.60.1"
+  version: "2.61.0"
 
 recipe:
   name: ray-packages
@@ -10,7 +10,7 @@ recipe:
 
 source:
   url: https://github.com/ray-project/ray/archive/ray-${{ version }}.tar.gz
-  sha256: 8925c772d5d575e60c374bcb60f6adceb22594838d57ee06a79932d68b0dca9f
+  sha256: b081c3a15aabcb4b47b34df7b229d4a1f62addf77de4d89e26b1da10a43820d2
   patches:
     - patches/0001-Disable-making-entry-scripts.patch
     # Allow deprecation warnings from Abseil while Ray uses its older locking API.
@@ -24,9 +24,9 @@ source:
     - patches/0007-patch-zlib-in-prometheus-cpp-and-boost.patch
     # Turns off --incompatible_strict_action_env
     - patches/0008-bazel-disable-strict-env.patch
-    # Restore the Python header configuration removed by gRPC and update rules_java.
+    # Restore the Python header configuration removed by gRPC.
     - patches/0009-grpc-bazel-python-compat.patch
-    # Align proto providers and health-service targets; build native gRPC plugins.
+    # Align Protobuf providers and build native gRPC plugins.
     - patches/0010-align-protobuf-rules.patch
     # Handle Protobuf 35 nodiscard results and descriptor string views.
     - patches/0011-protobuf-35-api-compat.patch
@@ -75,7 +75,7 @@ outputs:
         - ${{ compiler('c') }}
         - ${{ stdlib("c") }}
         - ${{ compiler('cxx') }}
-        - bazel =7.5
+        - bazel =8.8
         - if: not win
           then: bazel-toolchain =0.5
         - if: linux
@@ -84,7 +84,7 @@ outputs:
         - curl
         - cython >=0.29.32
         - if: win
-          then: git =2.33
+          then: m2-git
         - make
         - if: win
           then: m2-bash
@@ -107,7 +107,7 @@ outputs:
       run:
         - python
         - aiohttp >=3.7
-        - click >=7.0,<8.3.0
+        - click >=7.0
         - colorama
         - filelock
         - jsonschema
@@ -158,7 +158,7 @@ outputs:
         - ${{ pin_subpackage('ray-core', exact=True) }}
         - pandas >=2.2.3
         - numpy >=1.20
-        - pyarrow >=17.0.0
+        - pyarrow >=23.0.0
         - fsspec
     tests:
       - python:
@@ -237,6 +237,9 @@ outputs:
           imports:
             - ray
       - script:
+          - if: win
+            then: ray get-auth-token --generate > NUL
+            else: ray get-auth-token --generate > /dev/null
           - ray start --head
           - python -c "import ray; ray.init('ray://127.0.0.1:10001')"
           - ray stop
@@ -311,7 +314,7 @@ outputs:
         - ${{ pin_subpackage('ray-default', exact=True) }}
         - fsspec
         - pandas
-        - pyarrow
+        - pyarrow >=23.0.0
         - requests
         - tensorboardX >=1.9
     tests:

@@ -2,38 +2,48 @@ Use Protobuf 35 C++ and Python providers for telemetry, Google APIs and Ray.
 Keep the Protobuf 3.20 Python generator compatible with rules_pkg 1.0.
 Build gRPC generator plugins for the conda job architecture on macOS.
 
-diff --git a/thirdparty/patches/protobuf-python-rules-pkg.patch b/thirdparty/patches/protobuf-python-rules-pkg.patch
---- /dev/null
-+++ b/thirdparty/patches/protobuf-python-rules-pkg.patch
-@@ -0,0 +1,12 @@
-+diff --git a/protobuf_release.bzl b/protobuf_release.bzl
-+--- a/protobuf_release.bzl
-++++ b/protobuf_release.bzl
-+@@ -2,7 +2,7 @@
-+ Generates package naming variables for use with rules_pkg.
-+ """
-+ 
-+-load("@rules_pkg//:providers.bzl", "PackageVariablesInfo")
-++load("@rules_pkg//pkg:providers.bzl", "PackageVariablesInfo")
-+ load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain")
-+ load(":protobuf_version.bzl", "PROTOBUF_VERSION")
-+ 
-diff --git a/thirdparty/patches/opentelemetry-protobuf-rules.patch b/thirdparty/patches/opentelemetry-protobuf-rules.patch
---- /dev/null
-+++ b/thirdparty/patches/opentelemetry-protobuf-rules.patch
-@@ -0,0 +1,11 @@
-+diff --git a/bazel/opentelemetry_proto.BUILD b/bazel/opentelemetry_proto.BUILD
-+--- a/bazel/opentelemetry_proto.BUILD
-++++ b/bazel/opentelemetry_proto.BUILD
-+@@ -4,6 +4,7 @@
-+ package(default_visibility = ["//visibility:public"])
-+ 
-+ load("@rules_proto//proto:defs.bzl", "proto_library")
-++load("@com_google_protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
-+ load("@com_github_grpc_grpc//bazel:cc_grpc_library.bzl", "cc_grpc_library")
-+ 
-+ proto_library(
+diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
+index c63f985..ddbe14b 100644
+--- a/bazel/ray_deps_setup.bzl
++++ b/bazel/ray_deps_setup.bzl
+@@ -307,6 +307,7 @@ def ray_deps_setup():
+         # See https://github.com/ray-project/ray/issues/59968
+         patches = [
+             "@io_ray//thirdparty/patches:opentelemetry-cpp-enable-mtls.patch",
++            "@io_ray//thirdparty/patches:opentelemetry-protobuf-rules.patch",
+         ],
+         patch_args = ["-p1"],
+     )
+@@ -358,6 +359,7 @@ def ray_deps_setup():
+         sha256 = "bdb04cdb004911ad9cbb40fd979c1f8d5eaea4ab545819cfb5e1edeee6fa024c",
+         patches = [
+             "@io_ray//thirdparty/patches:grpc-cython-copts.patch",
++            "@io_ray//thirdparty/patches:grpc-googleapis-protobuf-rules.patch",
+             "@io_ray//thirdparty/patches:grpc-configurable-thread-count.patch",
+             "@io_ray//thirdparty/patches:grpc-python-plugin-no-registered-method.patch",
+         ],
+@@ -422,13 +424,18 @@ def ray_deps_setup():
+         name = "com_google_protobuf_rules_proto_grpc",
+         url = "https://github.com/protocolbuffers/protobuf/archive/v3.20.3.tar.gz",
+         sha256 = "9c0fd39c7a08dff543c643f0f4baf081988129a411b977a07c46221793605638",
++        patches = ["//thirdparty/patches:protobuf-python-rules-pkg.patch"],
++        patch_args = ["-p1"],
+     )
+     auto_http_archive(
+         name = "rules_proto_grpc",
+         url = "https://github.com/rules-proto-grpc/rules_proto_grpc/archive/a74fef39c5fe636580083545f76d1eab74f6450d.tar.gz",
+         sha256 = "2f6606151ec042e23396f07de9e7dcf6ca9a5db1d2b09f0cc93a7fc7f4008d1b",
++        patches = ["//thirdparty/patches:rules-proto-grpc-provider.patch"],
++        patch_args = ["-p1"],
+         repo_mapping = {
+             "@com_google_protobuf": "@com_google_protobuf_rules_proto_grpc",
++            "@ray_cpp_protobuf": "@com_google_protobuf",
+         },
+     )
+ 
 diff --git a/thirdparty/patches/grpc-googleapis-protobuf-rules.patch b/thirdparty/patches/grpc-googleapis-protobuf-rules.patch
+new file mode 100644
+index 0000000..609b322
 --- /dev/null
 +++ b/thirdparty/patches/grpc-googleapis-protobuf-rules.patch
 @@ -0,0 +1,44 @@
@@ -81,7 +91,44 @@ diff --git a/thirdparty/patches/grpc-googleapis-protobuf-rules.patch b/thirdpart
 +         outs = [name + "_binary"],
 +         cmd = "cp $< $@",
 +         executable = True,
+diff --git a/thirdparty/patches/opentelemetry-protobuf-rules.patch b/thirdparty/patches/opentelemetry-protobuf-rules.patch
+new file mode 100644
+index 0000000..a955c02
+--- /dev/null
++++ b/thirdparty/patches/opentelemetry-protobuf-rules.patch
+@@ -0,0 +1,11 @@
++diff --git a/bazel/opentelemetry_proto.BUILD b/bazel/opentelemetry_proto.BUILD
++--- a/bazel/opentelemetry_proto.BUILD
+++++ b/bazel/opentelemetry_proto.BUILD
++@@ -4,6 +4,7 @@
++ package(default_visibility = ["//visibility:public"])
++ 
++ load("@rules_proto//proto:defs.bzl", "proto_library")
+++load("@com_google_protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
++ load("@com_github_grpc_grpc//bazel:cc_grpc_library.bzl", "cc_grpc_library")
++ 
++ proto_library(
+diff --git a/thirdparty/patches/protobuf-python-rules-pkg.patch b/thirdparty/patches/protobuf-python-rules-pkg.patch
+new file mode 100644
+index 0000000..4f6eec7
+--- /dev/null
++++ b/thirdparty/patches/protobuf-python-rules-pkg.patch
+@@ -0,0 +1,12 @@
++diff --git a/protobuf_release.bzl b/protobuf_release.bzl
++--- a/protobuf_release.bzl
+++++ b/protobuf_release.bzl
++@@ -2,7 +2,7 @@
++ Generates package naming variables for use with rules_pkg.
++ """
++ 
++-load("@rules_pkg//:providers.bzl", "PackageVariablesInfo")
+++load("@rules_pkg//pkg:providers.bzl", "PackageVariablesInfo")
++ load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain")
++ load(":protobuf_version.bzl", "PROTOBUF_VERSION")
++ 
 diff --git a/thirdparty/patches/rules-proto-grpc-provider.patch b/thirdparty/patches/rules-proto-grpc-provider.patch
+new file mode 100644
+index 0000000..355bf1a
 --- /dev/null
 +++ b/thirdparty/patches/rules-proto-grpc-provider.patch
 @@ -0,0 +1,45 @@
@@ -130,65 +177,3 @@ diff --git a/thirdparty/patches/rules-proto-grpc-provider.patch b/thirdparty/pat
 + load("//:plugin.bzl", "ProtoPluginInfo")
 + load(
 +     "//:aspect.bzl",
-diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
---- a/bazel/ray_deps_setup.bzl
-+++ b/bazel/ray_deps_setup.bzl
-@@ -312,6 +312,7 @@
-         # See https://github.com/ray-project/ray/issues/59968
-         patches = [
-             "@io_ray//thirdparty/patches:opentelemetry-cpp-enable-mtls.patch",
-+            "@io_ray//thirdparty/patches:opentelemetry-protobuf-rules.patch",
-         ],
-         patch_args = ["-p1"],
-     )
-@@ -353,6 +354,7 @@
-         sha256 = "bdb04cdb004911ad9cbb40fd979c1f8d5eaea4ab545819cfb5e1edeee6fa024c",
-         patches = [
-             "@io_ray//thirdparty/patches:grpc-cython-copts.patch",
-+            "@io_ray//thirdparty/patches:grpc-googleapis-protobuf-rules.patch",
-             "@io_ray//thirdparty/patches:grpc-configurable-thread-count.patch",
-         ],
-         patch_args = ["-p1"],
-@@ -410,13 +412,18 @@
-         name = "com_google_protobuf_rules_proto_grpc",
-         url = "https://github.com/protocolbuffers/protobuf/archive/v3.20.3.tar.gz",
-         sha256 = "9c0fd39c7a08dff543c643f0f4baf081988129a411b977a07c46221793605638",
-+        patches = ["//thirdparty/patches:protobuf-python-rules-pkg.patch"],
-+        patch_args = ["-p1"],
-     )
-     auto_http_archive(
-         name = "rules_proto_grpc",
-         url = "https://github.com/rules-proto-grpc/rules_proto_grpc/archive/a74fef39c5fe636580083545f76d1eab74f6450d.tar.gz",
-         sha256 = "2f6606151ec042e23396f07de9e7dcf6ca9a5db1d2b09f0cc93a7fc7f4008d1b",
-+        patches = ["//thirdparty/patches:rules-proto-grpc-provider.patch"],
-+        patch_args = ["-p1"],
-         repo_mapping = {
-             "@com_google_protobuf": "@com_google_protobuf_rules_proto_grpc",
-+            "@ray_cpp_protobuf": "@com_google_protobuf",
-         },
-     )
- 
-diff --git a/src/ray/gcs/BUILD.bazel b/src/ray/gcs/BUILD.bazel
---- a/src/ray/gcs/BUILD.bazel
-+++ b/src/ray/gcs/BUILD.bazel
-@@ -208,7 +208,7 @@
-         "//src/ray/util:clock",
-         "//src/ray/util:thread_checker",
-         "@com_github_grpc_grpc//:grpc++",
--        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_proto",
-+        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_cc_grpc",
-         "@com_google_absl//absl/container:flat_hash_map",
-     ],
- )
-diff --git a/src/ray/gcs/tests/BUILD.bazel b/src/ray/gcs/tests/BUILD.bazel
---- a/src/ray/gcs/tests/BUILD.bazel
-+++ b/src/ray/gcs/tests/BUILD.bazel
-@@ -83,7 +83,7 @@
-         "//src/ray/common:test_utils",
-         "//src/ray/gcs:gcs_server_lib",
-         "//src/ray/observability:fake_metric",
--        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_proto",
-+        "@com_github_grpc_grpc//src/proto/grpc/health/v1:health_cc_grpc",
-     ],
- )
- 
