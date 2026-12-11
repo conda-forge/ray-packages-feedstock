@@ -34,7 +34,7 @@ source:
     - patches/0012-discard-future-results.patch
 
 build:
-  number: 0
+  number: 1
   skip:
     - match(python, "<3.11")
 
@@ -107,7 +107,7 @@ outputs:
       run:
         - python
         - aiohttp >=3.7
-        - click >=7.0,<8.3.0
+        - click >=7.0
         - colorama
         - filelock
         - jsonschema
