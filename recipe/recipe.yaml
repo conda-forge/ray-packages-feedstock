@@ -34,7 +34,7 @@ source:
     - patches/0012-discard-future-results.patch
 
 build:
-  number: 0
+  number: 2
   skip:
     - match(python, "<3.11")
 
@@ -302,7 +302,7 @@ outputs:
     build:
       python:
         entry_points:
-          - tune = ray.tune.scripts:cli
+          - tune = ray.tune.cli.scripts:cli
     requirements:
       host:
         - python
@@ -311,13 +311,15 @@ outputs:
         - ${{ pin_subpackage('ray-default', exact=True) }}
         - fsspec
         - pandas
-        - pyarrow
+        - pyarrow >=17.0.0
         - requests
         - tensorboardX >=1.9
     tests:
       - python:
           imports:
             - ray.tune
+      - script:
+          - tune --help
 
   - package:
       name: ray-train
