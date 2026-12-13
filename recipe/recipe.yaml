@@ -170,7 +170,6 @@ outputs:
     build:
       script:
         - cd python/ray/dashboard/client
-        - npm install
         - npm ci
         - npm run build
         # not sure why this seems to get copied on windows but not linux...
