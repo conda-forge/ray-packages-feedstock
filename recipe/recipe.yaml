@@ -170,7 +170,6 @@ outputs:
     build:
       script:
         - cd python/ray/dashboard/client
-        - npm install
         - npm ci
         - npm run build
         # not sure why this seems to get copied on windows but not linux...
@@ -305,7 +304,7 @@ outputs:
     build:
       python:
         entry_points:
-          - tune = ray.tune.scripts:cli
+          - tune = ray.tune.cli.scripts:cli
     requirements:
       host:
         - python
@@ -321,6 +320,8 @@ outputs:
       - python:
           imports:
             - ray.tune
+      - script:
+          - tune --help
 
   - package:
       name: ray-train
