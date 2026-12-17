@@ -16,20 +16,14 @@ source:
     # Allow deprecation warnings from Abseil while Ray uses its older locking API.
     - patches/0002-Ignore-warnings-in-event.cc-and-logging.cc.patch
     - patches/0003-fake-python-3.10-with-python-3.12.patch
-    # See https://github.com/conda-forge/ray-packages-feedstock/issues/136
-    # Keep in sync with current or active migration of libgrpc to avoid
-    # ABI breakage
-    - patches/0004-Vendor-grpc-1.82.3.patch
+    # gRPC, Protobuf and Abseil are built at the versions Ray pins in
+    # bazel/ray_deps_setup.bzl and linked statically. They are not kept in step
+    # with conda-forge's libgrpc: _raylet.so hides their symbols, and
+    # check_raylet_symbols.py fails the build if that stops being true (#136).
     - patches/0005-remove-stdlib-libc-from-.bazelrc.patch
     - patches/0007-patch-zlib-in-prometheus-cpp-and-boost.patch
     # Turns off --incompatible_strict_action_env
     - patches/0008-bazel-disable-strict-env.patch
-    # Restore the Python header configuration removed by gRPC.
-    - patches/0009-grpc-bazel-python-compat.patch
-    # Align Protobuf providers and build native gRPC plugins.
-    - patches/0010-align-protobuf-rules.patch
-    # Handle Protobuf 35 nodiscard results and descriptor string views.
-    - patches/0011-protobuf-35-api-compat.patch
     # libc++ marks future<bool>::get() nodiscard.
     - patches/0012-discard-future-results.patch
 
@@ -100,7 +94,6 @@ outputs:
         - python
         - pip
         - packaging
-        - libgrpc
         - openjdk =11
         - setuptools
         - cython >=3.0.12

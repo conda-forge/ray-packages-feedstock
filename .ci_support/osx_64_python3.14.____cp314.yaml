@@ -18,8 +18,6 @@ cxx_compiler:
 - clangxx
 cxx_compiler_version:
 - '22'
-libgrpc:
-- '1.82'
 macos_machine:
 - x86_64-apple-darwin13.4.0
 pin_run_as_build:

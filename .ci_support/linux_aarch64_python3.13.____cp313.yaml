@@ -22,8 +22,6 @@ docker_image:
 - quay.io/condaforge/linux-anvil-aarch64:alma10
 github_actions_labels:
 - blacksmith-16vcpu-ubuntu-2404-arm
-libgrpc:
-- '1.82'
 pin_run_as_build:
   python:
     min_pin: x.x

@@ -1,8 +1,6 @@
 #!/bin/bash
 set -xe
 
-python "${RECIPE_DIR}/check_grpc_version.py"
-
 if [[ "$target_platform" == osx* ]]; then
   # Bazel supplies include paths; clang's default config adds conflicting host headers.
   export CPPFLAGS="$CPPFLAGS --no-default-config"
@@ -81,6 +79,16 @@ find $CONDA_PREFIX/share/bazel/install | xargs -n 1 touch -mt 203601010101
 
 # now install the thing so conda could pick it up
 "${PYTHON}" -m pip install . -vv --no-deps --no-build-isolation
+
+# Ray links its own gRPC, Protobuf and Abseil statically and loads _raylet.so
+# with RTLD_GLOBAL. Fail if any of their symbols are exported, since they would
+# collide with conda-forge's shared libgrpc behind grpcio (issue #136).
+if [[ "$target_platform" == "linux-"* ]]; then
+  python3 "${RECIPE_DIR}/check_raylet_symbols.py" "${SP_DIR}/ray/_raylet.so"
+else
+  # Report only on macOS until the check has been run there.
+  python3 "${RECIPE_DIR}/check_raylet_symbols.py" "${SP_DIR}/ray/_raylet.so" || true
+fi
 
 bazel clean --expunge
 rm -rf "$SRC_DIR/../b-o" "$SRC_DIR/../bazel-root"
