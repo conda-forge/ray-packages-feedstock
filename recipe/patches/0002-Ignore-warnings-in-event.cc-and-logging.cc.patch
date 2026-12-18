@@ -16,7 +16,7 @@ index 888f0e2a47..1ced34aade 100644
  #                 https://github.com/bazelbuild/bazel/issues/8924
  # Warnings should be errors
 -build:linux    --per_file_copt="-\\.(asm|S)$@-Werror"
-+build:linux    --per_file_copt="-\\.(asm|S)$@-Werror,-Wno-error=dangling-reference"
++build:linux    --per_file_copt="-\\.(asm|S)$@-Werror,-Wno-error=dangling-reference,-Wno-error=deprecated-declarations"
  build:macos    --per_file_copt="-\\.(asm|S)$@-Werror"
  build:clang-cl --per_file_copt="-\\.(asm|S)$@-Werror"
  build:msvc-cl     --per_file_copt="-\\.(asm|S)$@-WX"

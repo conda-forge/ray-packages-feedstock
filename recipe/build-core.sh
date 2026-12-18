@@ -1,7 +1,11 @@
 #!/bin/bash
 set -xe
 
+python "${RECIPE_DIR}/check_grpc_version.py"
+
 if [[ "$target_platform" == osx* ]]; then
+  # Bazel supplies include paths; clang's default config adds conflicting host headers.
+  export CPPFLAGS="$CPPFLAGS --no-default-config"
   # make sure the vendored redis OSX build can find the correct toolchain. the SDKROOT is
   # also passed as we are using at least OSX 10.15 which moves the include directory out
   # of /usr/include to ${SDKROOT}/MacOSX.sdk/usr/include
@@ -30,19 +34,20 @@ fi
 export LDFLAGS="${LDFLAGS} -lm"
 source gen-bazel-toolchain
 
-# bazel-toolchain 0.5.x uses load paths (e.g. @rules_cc//cc/toolchains:... and
-# @rules_cc//cc/common:...) that only exist in rules_cc 0.0.10+. Our grpc 1.67.1
-# vendoring pins rules_cc 0.0.9, where cc_toolchain / cc_common / CcToolchainConfigInfo
-# are all re-exported via @rules_cc//cc:defs.bzl. Rewrite the imports accordingly.
-for f in bazel_toolchain/BUILD bazel_toolchain/cc_toolchain_config.bzl bazel_toolchain/cc_toolchain_build_config.bzl; do
-  [ -f "$f" ] || continue
-  sed -i.bak \
-      -e 's|@rules_cc//cc/toolchains:cc_toolchain\.bzl|@rules_cc//cc:defs.bzl|' \
-      -e 's|@rules_cc//cc/toolchains:cc_toolchain_config_info\.bzl|@rules_cc//cc:defs.bzl|' \
-      -e 's|@rules_cc//cc/common:cc_common\.bzl|@rules_cc//cc:defs.bzl|' \
-      "$f"
-  rm -f "$f.bak"
-done
+# Prefer Bazel dependency headers to incompatible copies in the conda prefixes.
+python - <<'PYTHON'
+import os
+from pathlib import Path
+
+for name in ("cc_toolchain_config.bzl", "cc_toolchain_build_config.bzl"):
+    path = Path("bazel_toolchain") / name
+    text = path.read_text()
+    for prefix in (os.environ["PREFIX"], os.environ["BUILD_PREFIX"], os.environ["CONDA_PREFIX"]):
+        include = prefix + "/include"
+        text = text.replace(f'"-isystem",\n            "{include}"', f'"-idirafter",\n            "{include}"')
+        text = text.replace(f"-isystem {include}", f"-idirafter {include}")
+    path.write_text(text)
+PYTHON
 
 cat >> .bazelrc <<EOF
 build --crosstool_top=//bazel_toolchain:toolchain
