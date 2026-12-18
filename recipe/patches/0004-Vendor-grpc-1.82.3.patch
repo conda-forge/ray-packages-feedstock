@@ -6,26 +6,54 @@ Subject: [PATCH 4/8] Vendor grpc 1.82.3
 Co-authored-by: Lonnie Liu <lonnie@anyscale.com>
 Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
 ---
+diff --git a/WORKSPACE b/WORKSPACE
+index b76960b..31862bf 100644
+--- a/WORKSPACE
++++ b/WORKSPACE
+@@ -19,9 +19,9 @@ http_archive(
+ # skylib 1.7.0).
+ http_archive(
+     name = "bazel_skylib",
+-    sha256 = "bc283cdfcd526a52c3201279cda4bc298652efa898b10b4db0837dc51652756f",
++    sha256 = "3b5b49006181f5f8ff626ef8ddceaa95e9bb8ad294f7b5d7b11ea9f7ddaf8c59",
+     urls = [
+-        "https://github.com/bazelbuild/bazel-skylib/releases/download/1.7.1/bazel-skylib-1.7.1.tar.gz",
++        "https://github.com/bazelbuild/bazel-skylib/releases/download/1.9.0/bazel-skylib-1.9.0.tar.gz",
+     ],
+ )
+ 
+@@ -90,7 +90,7 @@ load("@bazel_features//:deps.bzl", "bazel_features_deps")
+ 
+ bazel_features_deps()
+ 
+-load("@com_google_protobuf//bazel/private:proto_bazel_features.bzl", "proto_bazel_features")  # buildifier: disable=bzl-visibility
++load("@com_google_protobuf//bazel/private/oss:proto_bazel_features.bzl", "proto_bazel_features")  # buildifier: disable=bzl-visibility
+ 
+ proto_bazel_features(name = "proto_bazel_features")
+ 
+diff --git a/bazel/ray_deps_setup.bzl b/bazel/ray_deps_setup.bzl
+index 705ebc6..738c59d 100644
 --- a/bazel/ray_deps_setup.bzl
 +++ b/bazel/ray_deps_setup.bzl
-@@ -114,16 +114,17 @@
+@@ -114,18 +114,19 @@ def ray_deps_setup():
      # https://github.com/ray-project/ray/issues/14117
      # This is copied from grpc's bazel/grpc_deps.bzl
      #
--    # Pinned grpc version: v23.4
-+    # Keep the C++ Protobuf runtime compatible with the vendored gRPC.
+-    # Pinned protobuf version: v29.6. This is the first major whose Bazel rules
+-    # (//bazel:*.bzl) rules_java 8.x loads from, and rules_java 8.x is what
+-    # Bazel 8 needs. It is newer than what grpc 1.58.0 declares, so grpc's own
+-    # third_party/protobuf.patch no longer applies and is not used.
+-    #
+     # Note: this is only the C++ runtime / build-time protobuf. The protoc that
+     # generates Ray's Python and Java bindings is com_google_protobuf_rules_proto_grpc
+     # below, and is what sets the runtime protobuf floor for users.
      auto_http_archive(
          name = "com_google_protobuf",
--        sha256 = "76a33e2136f23971ce46c72fd697cd94dc9f73d56ab23b753c3e16854c90ddfd",
--        url = "https://github.com/protocolbuffers/protobuf/archive/2c5fa078d8e86e5f4bd34e6f4c9ea9e8d7d4d44a.tar.gz",
--        patches = [
--            "@com_github_grpc_grpc//third_party:protobuf.patch",
--            "//thirdparty/patches:protobuf-bazel7.patch",
--        ],
--        patch_args = ["-p1"],
+-        sha256 = "2af2352d9e89992ae634257a16cff4c5143c8504db972307e49e61ed1047334e",
+-        url = "https://github.com/protocolbuffers/protobuf/archive/refs/tags/v29.6.tar.gz",
 +        sha256 = "22775f9376938295efa2d59a59bde4cd075a42df5a9b4d27aa9b99fa6a413bd2",
 +        url = "https://github.com/protocolbuffers/protobuf/archive/refs/tags/v35.1.tar.gz",
-+        patches = ["//thirdparty/patches:protobuf-bazel7-compat.patch"],
++        patches = ["//thirdparty/patches:protobuf-python-codegen.patch"],
 +        patch_args = ["-p1"],
 +        repo_mapping = {
 +            "@abseil-cpp": "@com_google_absl",
@@ -34,18 +62,7 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
      )
  
      # NOTE(lingxuan.zlx): 3rd party dependencies could be accessed, so it suggests
-@@ -210,8 +211,8 @@
- 
-     auto_http_archive(
-         name = "bazel_skylib",
--        sha256 = "9f38886a40548c6e96c106b752f242130ee11aaa068a56ba7e56f4511f33e4f2",
--        url = "https://github.com/bazelbuild/bazel-skylib/releases/download/1.6.1/bazel-skylib-1.6.1.tar.gz",
-+        sha256 = "3b5b49006181f5f8ff626ef8ddceaa95e9bb8ad294f7b5d7b11ea9f7ddaf8c59",
-+        url = "https://github.com/bazelbuild/bazel-skylib/releases/download/1.9.0/bazel-skylib-1.9.0.tar.gz",
-         strip_prefix = None
-     )
- 
-@@ -291,6 +292,7 @@
+@@ -286,6 +287,7 @@ def ray_deps_setup():
          url = "https://github.com/census-instrumentation/opencensus-cpp/archive/5e5f2632c84e2230fb7ccb8e336f603d2ec6aa1b.zip",
          sha256 = "1b88d6663f05c6a56c1604eb2afad22831d5f28a76f6fab8f37187f1e4ace425",
          patches = [
@@ -53,15 +70,16 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
              "@io_ray//thirdparty/patches:opencensus-cpp-harvest-interval.patch",
              "@io_ray//thirdparty/patches:opencensus-cpp-shutdown-api.patch",
          ],
-@@ -322,15 +324,10 @@
+@@ -317,16 +319,10 @@ def ray_deps_setup():
      # OpenCensus depends on Abseil so we have to explicitly pull it in.
      # This is how diamond dependencies are prevented.
      #
--    # TODO(owner): Upgrade abseil to latest version after protobuf updated, which requires to upgrade `rules_cc` first.
+-    # The LTS grpc 1.69.0 declares (20240722), at patch 2: patch 1 fixed a
+-    # security issue in hash container create/resize.
      auto_http_archive(
          name = "com_google_absl",
--        sha256 = "987ce98f02eefbaf930d6e38ab16aa05737234d7afbab2d5c4ea7adbe50c28ed",
--        url = "https://github.com/abseil/abseil-cpp/archive/refs/tags/20230802.1.tar.gz",
+-        sha256 = "ec820b01d9b328ca1f1b9c4e5b305d7a9fa03dc410ef64ba6654b637f9a4c3a8",
+-        url = "https://github.com/abseil/abseil-cpp/archive/refs/tags/20240722.2.tar.gz",
 -        patches = [
 -            # TODO (israbbani): #55430 Separate the compiler flags and remove this patch
 -            "@io_ray//thirdparty/patches:abseil-cpp-shadow.patch",
@@ -71,38 +89,59 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
      )
  
      # OpenCensus depends on jupp0r/prometheus-cpp
-@@ -350,20 +347,13 @@
+@@ -356,37 +352,14 @@ def ray_deps_setup():
      auto_http_archive(
          name = "com_github_grpc_grpc",
          # NOTE: If you update this, also update @boringssl's hash.
--        url = "https://github.com/grpc/grpc/archive/refs/tags/v1.58.0.tar.gz",
--        sha256 = "ec64fdab22726d50fc056474dd29401d914cc616f53ab8f2fe4866772881d581",
+-        # 1.69.0 is the first release whose grpc_deps.bzl pins protobuf 29
+-        # (and abseil 20240722.0). Older gRPC builds a standalone @upb that
+-        # does not compile against protobuf 29's descriptor.proto.
+-        url = "https://github.com/grpc/grpc/archive/refs/tags/v1.69.0.tar.gz",
+-        sha256 = "cd256d91781911d46a57506978b3979bfee45d5086a1b6668a3ae19c5e77f8dc",
 +        url = "https://github.com/grpc/grpc/archive/refs/tags/v1.82.3.tar.gz",
 +        sha256 = "bdb04cdb004911ad9cbb40fd979c1f8d5eaea4ab545819cfb5e1edeee6fa024c",
          patches = [
              "@io_ray//thirdparty/patches:grpc-cython-copts.patch",
--            # Work around bazelbuild/bazel#21592: with layering_check and
--            # non-sandbox/local spawn, clang can record transitive *.cppmap files
--            # in .d files, which Bazel then reports as undeclared direct deps.
--            # Fixed in Bazel 7.3.0. LLVM used the same workaround by disabling
--            # layering_check in Bazel overlays (llvm/llvm-project@5bba176).
+-            # gRPC turns on layering_check for its own packages, but its BUILD
+-            # files do not declare every header they use (e.g. the Apple-only
+-            # cf_event_engine includes absl/status/status.h without depending
+-            # on it), which fails on macOS where clang enforces it.
 -            "@io_ray//thirdparty/patches:grpc-disable-layering-check.patch",
+-            # gRPC 1.69 turns on its EventEngine client and listener on Windows
+-            # (1.58 marked them broken there). They abort at teardown
+-            # (win_socket.cc: Check failed: is_shutdown_), so keep Windows on the
+-            # iomgr path 1.58 used. Posix is unaffected. The EventEngine
+-            # callback CQ goes too: with it on, Windows iomgr reports that it
+-            # runs in the background, so callback-API code gets no thread
+-            # polling the iomgr sockets and connections never complete in a
+-            # process with no CompletionQueue-based gRPC.
+-            "@io_ray//thirdparty/patches:grpc-windows-disable-event-engine.patch",
 -            "@io_ray//thirdparty/patches:grpc-zlib-fdopen.patch",
              "@io_ray//thirdparty/patches:grpc-configurable-thread-count.patch",
 -            "@io_ray//thirdparty/patches:grpc-nextresult-cancelled-init.patch",
--        ],
-+        ],
+-            # The *_pb2_grpc.py stubs come from this gRPC's Python plugin. From
+-            # 1.63 on it emits `_registered_method=True` and
+-            # `server.add_registered_method_handlers()`, which need grpcio >= 1.64
+-            # at runtime. Leave them out so the stubs keep working with the
+-            # grpcio >= 1.42.0 that setup.py allows, as the 1.58 plugin's did.
+             "@io_ray//thirdparty/patches:grpc-python-plugin-no-registered-method.patch",
+         ],
 +        patch_args = ["-p1"],
      )
  
      auto_http_archive(
-@@ -401,11 +391,11 @@
+@@ -422,17 +395,9 @@ def ray_deps_setup():
+     )
+ 
      auto_http_archive(
-         # This rule is used by @com_github_grpc_grpc, and using a GitHub mirror
-         # provides a deterministic archive hash for caching. Explanation here:
+-        # This rule is used by @com_github_grpc_grpc, and using a GitHub mirror
+-        # provides a deterministic archive hash for caching. Explanation here:
 -        # https://github.com/grpc/grpc/blob/1ff1feaa83e071d87c07827b0a317ffac673794f/bazel/grpc_deps.bzl#L189
-         # Ensure this rule matches the rule used by grpc's bazel/grpc_deps.bzl
-+        # https://github.com/grpc/grpc/blob/v1.82.3/bazel/grpc_deps.bzl
+-        #
+-        # Deliberately older than what grpc 1.69.0 declares (b8b3e6e1). Every
+-        # boringssl after this one requires C11 <stdalign.h> on MSVC, which the
+-        # Windows SDK on the CI image (10.0.19041) does not ship; this commit
+-        # still falls back to __declspec(align) there.
          name = "boringssl",
 -        sha256 = "b21994a857a7aa6d5256ffe355c735ad4c286de44c6c81dfc04edc41a8feaeef",
 -        url = "https://github.com/google/boringssl/archive/2ff4b968a7e0cfee66d9f151cb95635b43dc1d5b.tar.gz",
@@ -111,110 +150,13 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
      )
  
      # The protobuf version we use to auto generate python and java code.
---- a/src/ray/core_worker/tests/task_event_buffer_export_event_test.cc
-+++ b/src/ray/core_worker/tests/task_event_buffer_export_event_test.cc
-@@ -156,7 +156,7 @@
-   auto task_ids = GenTaskIDs(num_events);
-   google::protobuf::util::JsonPrintOptions options;
-   options.preserve_proto_field_names = true;
--  options.always_print_primitive_fields = true;
-+  options.always_print_fields_with_no_presence = true;
- 
-   std::vector<SourceTypeVariant> source_types = {
-       rpc::ExportEvent_SourceType::ExportEvent_SourceType_EXPORT_TASK};
---- a/src/ray/gcs/actor/tests/gcs_actor_manager_test.cc
-+++ b/src/ray/gcs/actor/tests/gcs_actor_manager_test.cc
-@@ -1838,7 +1838,7 @@
-     request.mutable_filters()->set_actor_id(actor->GetActorID().Binary());
- 
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.actor_table_data().size(), 1);
-     ASSERT_EQ(reply.total(), 1 + num_other_actors);
-@@ -1851,7 +1851,7 @@
-     request.mutable_filters()->set_job_id(job_id.Binary());
- 
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.actor_table_data().size(), 1);
-     ASSERT_EQ(reply.num_filtered(), num_other_actors);
-@@ -1863,7 +1863,7 @@
-     request.mutable_filters()->set_state(rpc::ActorTableData::ALIVE);
- 
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.actor_table_data().size(), 1);
-     ASSERT_EQ(reply.num_filtered(), num_other_actors);
-@@ -1876,7 +1876,7 @@
-     request.mutable_filters()->set_job_id(job_id.Binary());
- 
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.actor_table_data().size(), 1);
-     ASSERT_EQ(reply.num_filtered(), num_other_actors);
-@@ -1887,7 +1887,7 @@
-     request.mutable_filters()->set_job_id(job_id.Binary());
- 
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.num_filtered(), num_other_actors + 1);
-     ASSERT_EQ(reply.actor_table_data().size(), 0);
-@@ -1910,14 +1910,14 @@
-   {
-     rpc::GetAllActorInfoRequest request;
-     auto &reply =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     auto callback = [](Status, std::function<void()>, std::function<void()>) {};
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply, callback);
-     ASSERT_EQ(reply.actor_table_data().size(), 3);
- 
-     request.set_limit(2);
-     auto &reply_2 =
--        *google::protobuf::Arena::CreateMessage<rpc::GetAllActorInfoReply>(&arena);
-+        *google::protobuf::Arena::Create<rpc::GetAllActorInfoReply>(&arena);
-     gcs_actor_manager_->HandleGetAllActorInfo(request, &reply_2, callback);
-     ASSERT_EQ(reply_2.actor_table_data().size(), 2);
-     ASSERT_EQ(reply_2.total(), 3);
---- a/src/ray/rpc/server_call.h
-+++ b/src/ray/rpc/server_call.h
-@@ -213,7 +213,7 @@
-         start_time_(0),
-         record_metrics_(record_metrics),
-         server_metrics_(server_metrics) {
--    reply_ = google::protobuf::Arena::CreateMessage<Reply>(&arena_);
-+    reply_ = google::protobuf::Arena::Create<Reply>(&arena_);
-     // TODO(Yi Cheng) call_name_ sometimes get corrunpted due to memory issues.
-     RAY_CHECK(!call_name_.empty()) << "Call name is empty";
-     if (record_metrics_) {
---- a/src/ray/util/event.cc
-+++ b/src/ray/util/event.cc
-@@ -138,7 +138,7 @@
-   google::protobuf::util::JsonPrintOptions options;
-   options.preserve_proto_field_names = true;
-   // Required so enum with value 0 is not omitted
--  options.always_print_primitive_fields = true;
-+  options.always_print_fields_with_no_presence = true;
-   if (export_event.has_task_event_data()) {
-     RAY_CHECK(google::protobuf::util::MessageToJsonString(
-                   export_event.task_event_data(), &event_data_as_string, options)
+diff --git a/thirdparty/patches/grpc-configurable-thread-count.patch b/thirdparty/patches/grpc-configurable-thread-count.patch
+index 7ef21fb..c807faa 100644
 --- a/thirdparty/patches/grpc-configurable-thread-count.patch
 +++ b/thirdparty/patches/grpc-configurable-thread-count.patch
-@@ -1,16 +1,16 @@
--diff --git src/core/lib/gpr/linux/cpu.cc b/src/core/lib/gpr/linux/cpu.cc
--index 670ca6551c..043021dc4a 100644
----- src/core/lib/gpr/linux/cpu.cc
--+++ src/core/lib/gpr/linux/cpu.cc
+@@ -1,14 +1,16 @@
+---- src/core/util/linux/cpu.cc
+-+++ src/core/util/linux/cpu.cc
 -@@ -24,6 +24,7 @@
 +--- a/src/core/util/linux/cpu.cc
 ++++ b/src/core/util/linux/cpu.cc
@@ -226,22 +168,15 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
 ++#include <cstdlib>
 ++#include <cstring>
   #include <errno.h>
-- #include <sched.h>
-- #include <string.h>
--@@ -49,7 +50,17 @@ static void init_num_cpus() {
-+ #include <grpc/support/cpu.h>
-+ #include <grpc/support/sync.h>
+  #include <grpc/support/cpu.h>
+  #include <grpc/support/sync.h>
+-@@ -48,7 +49,17 @@
 +@@ -48,7 +51,17 @@
   #endif
     // This must be signed. sysconf returns -1 when the number cannot be
     // determined
-@@ -27,5 +27,5 @@
- +      ncpus = static_cast<int>(sysconf(_SC_NPROCESSORS_CONF));
- +  }
-    if (ncpus < 1) {
--     gpr_log(GPR_ERROR, "Cannot determine number of CPUs: assuming 1");
-+     LOG(ERROR) << "Cannot determine number of CPUs: assuming 1";
-      ncpus = 1;
+diff --git a/thirdparty/patches/grpc-cython-copts.patch b/thirdparty/patches/grpc-cython-copts.patch
+index 62a552f..ae1ebf7 100644
 --- a/thirdparty/patches/grpc-cython-copts.patch
 +++ b/thirdparty/patches/grpc-cython-copts.patch
 @@ -1,40 +1,41 @@
@@ -283,24 +218,24 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
 +         shared_object_name = stem + ".so"
 +         cc_binary(
  -            name = shared_object_name,
-+-            srcs = [stem + ".cpp"],
- +            name = cc_kwargs.pop("name", shared_object_name),
---            srcs = [stem + ".cpp"],
+-+            name = cc_kwargs.pop("name", shared_object_name),
+ -            srcs = [stem + ".cpp"],
+++            name = cc_kwargs.pop("name", shared_object_name),
  +            srcs = [stem + ".cpp"] + cc_kwargs.pop("srcs", []),
 --            deps = deps + ["@local_config_python//:python_headers"],
 -+            deps = deps + ["@local_config_python//:python_headers"] + cc_kwargs.pop("deps", []),
 --            defines = defines,
 -+            defines = defines,
+-+            features = cc_kwargs.pop("features", []),
 +             deps = deps + [
 +-                "@rules_python//python/cc:current_py_cc_headers",
 +-            ],
 ++                "@local_config_python//:python_headers",
 ++            ] + cc_kwargs.pop("deps", []),
 +             defines = defines,
-+-            linkshared = 1,
+ -            linkshared = 1,
 +-            linkopts = select({
- +            features = cc_kwargs.pop("features", []),
---            linkshared = 1,
+++            features = cc_kwargs.pop("features", []),
  +            linkshared = cc_kwargs.pop("linkshared", 1),
 ++            linkopts = cc_kwargs.pop("linkopts", select({
 +                 # The "-undefined dynamic_lookup" flag allows the shared library to use symbols
@@ -315,67 +250,24 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
 ---
 +         shared_objects.append(shared_object_name)
 + 
+diff --git a/thirdparty/patches/grpc-python-plugin-no-registered-method.patch b/thirdparty/patches/grpc-python-plugin-no-registered-method.patch
+index b19c863..32df889 100644
+--- a/thirdparty/patches/grpc-python-plugin-no-registered-method.patch
++++ b/thirdparty/patches/grpc-python-plugin-no-registered-method.patch
+@@ -1,5 +1,5 @@
+---- src/compiler/python_generator.cc
+-+++ src/compiler/python_generator.cc
++--- a/src/compiler/python_generator.cc
+++++ b/src/compiler/python_generator.cc
+ @@ -466,8 +466,7 @@
+                       "SerializeToString,\n");
+            out->Print(
+diff --git a/thirdparty/patches/protobuf-python-codegen.patch b/thirdparty/patches/protobuf-python-codegen.patch
+new file mode 100644
+index 0000000..33222ed
 --- /dev/null
-+++ b/thirdparty/patches/protobuf-bazel7-compat.patch
-@@ -0,0 +1,91 @@
-+diff --git a/bazel/flags/BUILD b/bazel/flags/BUILD
-+--- a/bazel/flags/BUILD
-++++ b/bazel/flags/BUILD
-+@@ -28,7 +28,6 @@
-+ bool_flag(
-+     name = "experimental_proto_descriptor_sets_include_source_info",
-+     build_setting_default = False,
-+-    scope = "universal",
-+ )
-+ 
-+ label_flag(
-+@@ -39,7 +38,6 @@
-+ string_list_flag(
-+     name = "protocopt",
-+     build_setting_default = [],
-+-    scope = "universal",
-+ )
-+ 
-+ # When set to true, we will use a prebuilt protoc binary from GitHub if it's available.
-+@@ -48,7 +46,6 @@
-+     name = "prefer_prebuilt_protoc",
-+     build_setting_default = True,
-+     # See https://github.com/protocolbuffers/protobuf/issues/25561
-+-    scope = "universal",  # propagate from host to exec configuration
-+     visibility = ["//bazel/toolchains:__pkg__"],
-+ )
-+ 
-+@@ -78,7 +75,6 @@
-+ string_flag(
-+     name = "strict_proto_deps",
-+     build_setting_default = "error",
-+-    scope = "universal",
-+     values = [
-+         "off",
-+         "OFF",
-+@@ -97,7 +93,6 @@
-+ string_flag(
-+     name = "strict_public_imports",
-+     build_setting_default = "off",
-+-    scope = "universal",
-+     values = [
-+         "off",
-+         "OFF",
-+diff --git a/bazel/flags/cc/BUILD b/bazel/flags/cc/BUILD
-+--- a/bazel/flags/cc/BUILD
-++++ b/bazel/flags/cc/BUILD
-+@@ -22,11 +22,9 @@
-+ string_list_flag(
-+     name = "cc_proto_library_header_suffixes",
-+     build_setting_default = [".pb.h"],
-+-    scope = "universal",
-+ )
-+ 
-+ string_list_flag(
-+     name = "cc_proto_library_source_suffixes",
-+     build_setting_default = [".pb.cc"],
-+-    scope = "universal",
-+ )
++++ b/thirdparty/patches/protobuf-python-codegen.patch
+@@ -0,0 +1,16 @@
 +diff --git a/protobuf.bzl b/protobuf.bzl
 +--- a/protobuf.bzl
 ++++ b/protobuf.bzl
@@ -392,20 +284,3 @@ Signed-off-by: Lonnie Liu <lonnie@anyscale.com>
 + 
 + def _GetPath(ctx, path):
 +     if ctx.label.workspace_root:
-+diff --git a/bazel/flags/flags.bzl b/bazel/flags/flags.bzl
-+--- a/bazel/flags/flags.bzl
-++++ b/bazel/flags/flags.bzl
-+@@ -76,7 +76,12 @@
-+ 
-+     # Starlark flags take precedence over native flags.
-+     # Also of course, use the Starlark value if the proto fragment no longer exists.
-+-    if starlark_flag_is_set or not hasattr(ctx.fragments, "proto"):
-++    # Bazel 7 exposes these native flags through private methods.
-++    if starlark_flag_is_set or not hasattr(ctx.fragments, "proto") or flag_name in (
-++        "protocopt",
-++        "cc_proto_library_header_suffixes",
-++        "cc_proto_library_source_suffixes",
-++    ):
-+         return starlark_value
-+     else:
-+         return _FLAGS[flag_name].native(ctx)
